@@ -202,7 +202,7 @@ try:
         judge("HX again", s2, time.monotonic() - t0)
 finally:
     probe.terminate()
-    sh("shell", "settings", "put", "system", "accelerometer_rotation", "1")
+    sh("shell", "settings", "put", "system", "accelerometer_rotation", "0")  # auto-rotate stays off (Marko 16.11.2026)
     names = [n for n in sh("shell", "ls", "-t", FILES).split() if n.endswith(".txt")]
     trace = sh("shell", "cat", FILES + names[0], timeout=60) if names else ""
     keep = [l for l in trace.splitlines() if re.search(r"NDI LIVE|stream watch|ndi video|stream encoder|stream orientation|"
