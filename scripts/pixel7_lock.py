@@ -44,7 +44,6 @@ def give(adb):
     if not _held:
         return
     for args in (["shell", "am", "force-stop", "com.mantraproductions.manualcamera"],
-                 ["shell", "settings", "put", "system", "accelerometer_rotation", "0"],
                  ["shell", "input", "keyevent", "KEYCODE_WAKEUP"],
                  ["shell", "input", "keyevent", "KEYCODE_HOME"]):
         subprocess.run(adb + args, capture_output=True, timeout=30)
