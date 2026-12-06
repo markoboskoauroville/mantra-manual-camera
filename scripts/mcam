@@ -99,7 +99,7 @@ def front(d):
 
 def open_app(d):
     if not front(d):
-        run("-s", d, "shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+        run("-s", d, "shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-p", PKG)
         time.sleep(2.5)
 
 

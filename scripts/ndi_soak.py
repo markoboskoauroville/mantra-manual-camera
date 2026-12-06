@@ -121,6 +121,9 @@ def front():
 
 
 def orient(portrait):
+    # Rotation is set only on an emulator: on Marko's phone nothing writes auto-rotate or user_rotation (6.12.2026)
+    if not a.phone.startswith("emulator-"):
+        return
     sh("shell", "settings", "put", "system", "accelerometer_rotation", "0")
     sh("shell", "settings", "put", "system", "user_rotation", "0" if portrait else "1")
 
