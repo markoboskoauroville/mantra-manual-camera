@@ -313,6 +313,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rulerPlay: RailButton
     private lateinit var infoKey: RailButton
     private lateinit var statusRow: View
+    private lateinit var cameraParameters: TextView
     private lateinit var peakKey: RailButton
     private lateinit var snapKey: RailButton
     private lateinit var logKey: RailButton
@@ -345,12 +346,17 @@ class MainActivity : AppCompatActivity() {
         railRightScroll = findViewById(R.id.railRightScroll)
         timecode = findViewById(R.id.timecode)
         statusRow = findViewById(R.id.statusRow)
+        cameraParameters = findViewById(R.id.cameraParameters)
         batteryText = findViewById(R.id.batteryText)
         batteryText.setOnClickListener { showPower() }
+        telemetry.setOnClickListener { openTopControl("OUTPUTS") }
+        status.setOnClickListener { openTopControl("FORMAT") }
         // v199: the battery is never cut and never overlapped; the status words give way (ellipsis) instead
         statusRow.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
             val room = (r - l) - telemetryWidth() - batteryText.width
-            if (room > 0 && status.maxWidth != room) status.maxWidth = room
+            val parameterRoom = ((r - l) * 0.42f).toInt()
+            val statusRoom = (room - parameterRoom).coerceAtLeast((72 * resources.displayMetrics.density).toInt())
+            if (statusRoom > 0 && status.maxWidth != statusRoom) status.maxWidth = statusRoom
         }
         showTimecode(false)
 
@@ -524,10 +530,10 @@ class MainActivity : AppCompatActivity() {
             leaving.onTouchEvent(event)
         }
 
-        zones.onDrag = { index, delta -> nudge(index, delta) }
+        zones.onDrag = { index, delta -> nudge(controlIndex(index), delta) }
         zones.onGrab = { refreshZones() }
-        zones.onToggle = { index -> toggleParam(index) }
-        zones.onPreset = { index, preset -> applyPreset(index, preset) }
+        zones.onToggle = { index -> toggleParam(controlIndex(index)) }
+        zones.onPreset = { index, preset -> applyPreset(controlIndex(index), preset) }
         zones.onSingleTap = { x, y -> tapAt(x, y) }
 
         // The trace is the only instrument that reaches a phone with no cable,
@@ -2214,6 +2220,12 @@ class MainActivity : AppCompatActivity() {
         if (Mechanism.cameraMode(switches()) == "HM") lastHalf = switches()
         refreshZones()
         refreshKeys()
+    }
+
+    private fun controlIndex(displayIndex: Int) = when (displayIndex) {
+        0 -> 1
+        1 -> 0
+        else -> displayIndex
     }
 
     /**
@@ -4285,13 +4297,6 @@ class MainActivity : AppCompatActivity() {
             // While a fader is his, the number is what he set, so it moves
             // with his thumb rather than a frame behind the camera.
             ControlZones.Zone(
-                "ISO", (if (isoAuto) liveIso else iso).toString(), true, isoPositionShown, isoAuto,
-                presets = isoPresetList.map { (name, value) -> "$name $value" },
-                presetLit = if (isoAuto) -1
-                    else Mechanism.presetLit(iso.toDouble(), isoPresetList.map { it.second.toDouble() }),
-                suggested = isoSuggested
-            ),
-            ControlZones.Zone(
                 "SHTR", Mechanism.formatShutter(if (shutterAuto) liveShutter else shutterNs), true,
                 shutterPositionShown, shutterAuto,
                 presets = if (shutterPresetList.isEmpty()) emptyList()
@@ -4299,6 +4304,13 @@ class MainActivity : AppCompatActivity() {
                 presetLit = if (shutterAuto) -1
                     else Mechanism.presetLit(shutterNs.toDouble(), shutterPresetList.map { it.toDouble() }),
                 suggested = shutterSuggested
+            ),
+            ControlZones.Zone(
+                "ISO", (if (isoAuto) liveIso else iso).toString(), true, isoPositionShown, isoAuto,
+                presets = isoPresetList.map { (name, value) -> "$name $value" },
+                presetLit = if (isoAuto) -1
+                    else Mechanism.presetLit(iso.toDouble(), isoPresetList.map { it.second.toDouble() }),
+                suggested = isoSuggested
             ),
             ControlZones.Zone("FOCUS", focusText, canFocus, focusPosition, autoFocus),
             // Tungsten on the left, daylight on the right. Dragging it takes
@@ -4997,6 +5009,7 @@ class MainActivity : AppCompatActivity() {
             ui.postDelayed(this, 150)
             focusSquare.label = focusLabel()
             if (focusMeter.visibility == View.VISIBLE) focusMeter.lens = if (pipeline.isRunning) pipeline.engine.lastFocusDistance else null
+            refreshCameraParameters()
         }
     }
 
@@ -5007,6 +5020,161 @@ class MainActivity : AppCompatActivity() {
         // to have it ... while it's searching, instead of auto, it goes to display the number" — one line, the number runs
         if (e.minimumFocusDistance() <= 0f) return "FOC: FIXED"
         return "FOC: " + (e.lastFocusDistance?.let { Mechanism.formatFocusDistance(it) } ?: "--")
+    }
+
+    /** Compact live camera values in the empty centre of the top status row. */
+    private fun refreshCameraParameters() {
+        if (!::cameraParameters.isInitialized) return
+        val running = ::pipeline.isInitialized && pipeline.isRunning
+        val engine = if (running) pipeline.engine else null
+        val liveIso = engine?.lastIso ?: iso
+        val liveShutter = engine?.lastExposureNs ?: shutterNs
+        val isoText = "ISO $liveIso" + if (isoAuto) " A" else ""
+        val shutterText = Mechanism.formatShutter(liveShutter) + if (shutterAuto) " A" else ""
+        val focusText = when {
+            !running -> "FOC --"
+            pipeline.isUsb -> "FOC USB"
+            else -> focusLabel() ?: "FOC --"
+        }
+        val measuredWb = engine?.measuredKelvin()
+        val kelvin = if (wbAuto) measuredWb ?: wbKelvin else wbKelvin
+        val readouts = listOf(
+            1 to shutterText,
+            0 to "$isoText",
+            2 to focusText,
+            3 to "WB $kelvin K" + if (wbAuto) " A" else ""
+        )
+        val spannable = android.text.SpannableStringBuilder()
+        readouts.forEachIndexed { index, (control, word) ->
+            if (index > 0) spannable.append("  ·  ")
+            val start = spannable.length
+            spannable.append(word)
+            val end = spannable.length
+            spannable.setSpan(object : android.text.style.ClickableSpan() {
+                override fun onClick(widget: View) { openTopControl(control) }
+                override fun updateDrawState(ds: android.text.TextPaint) {
+                    ds.color = cameraParameters.currentTextColor
+                    ds.isUnderlineText = false
+                }
+            }, start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        cameraParameters.text = spannable
+        cameraParameters.movementMethod = android.text.method.LinkMovementMethod.getInstance()
+    }
+
+    /** One large, one-task control immediately below the top readout. */
+    private fun openTopControl(control: Any) {
+        val dp = resources.displayMetrics.density
+        val title = when (control) {
+            0 -> "ISO"
+            1 -> "SHUTTER"
+            2 -> "FOCUS"
+            3 -> "WHITE BALANCE"
+            else -> control.toString()
+        }
+        if (control !is Int) {
+            openOutputQuick()
+            return
+        }
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setBackgroundColor(android.graphics.Color.argb(244, 11, 13, 16))
+            setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt())
+        }
+        val value = android.widget.TextView(this).apply {
+            setTextColor(RailButton.WHITE)
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+            textSize = 24f
+            gravity = android.view.Gravity.CENTER
+            text = controlTitleValue(control)
+        }
+        root.addView(value, android.widget.LinearLayout.LayoutParams(-1, -2))
+        val buttons = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+        }
+        fun key(word: String, action: () -> Unit) {
+            buttons.addView(android.widget.TextView(this).apply {
+                text = word
+                textSize = 22f
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+                setTextColor(if (word == "A") RailButton.GREEN else RailButton.GREY)
+                gravity = android.view.Gravity.CENTER
+                setPadding((18 * dp).toInt(), (10 * dp).toInt(), (18 * dp).toInt(), (10 * dp).toInt())
+                setOnClickListener { action(); value.text = controlTitleValue(control) }
+            })
+        }
+        key("−") { nudge(control, -0.04f) }
+        key("+") { nudge(control, 0.04f) }
+        key("A") { toggleParam(control) }
+        root.addView(buttons, android.widget.LinearLayout.LayoutParams(-1, -2))
+        android.widget.PopupWindow(root, (360 * dp).toInt(), -2, true).apply {
+            isOutsideTouchable = true
+            elevation = 12f
+            showAsDropDown(cameraParameters, 0, (4 * dp).toInt())
+        }
+        say("$title control")
+    }
+
+    private fun controlTitleValue(control: Int): String {
+        val engine = pipeline.engine
+        return when (control) {
+            0 -> "ISO " + (if (isoAuto) engine.lastIso ?: iso else iso) + if (isoAuto) " A" else ""
+            1 -> "SHUTTER " + Mechanism.formatShutter(if (shutterAuto) engine.lastExposureNs ?: shutterNs else shutterNs) +
+                if (shutterAuto) " A" else ""
+            2 -> focusLabel()?.replace("FOC:", "FOCUS") ?: "FOCUS"
+            else -> "WB " + WhiteBalance.format(if (wbAuto) engine.measuredKelvin() ?: wbKelvin else wbKelvin) +
+                if (wbAuto) " A" else ""
+        }
+    }
+
+    private fun openOutputQuick() {
+        val dp = resources.displayMetrics.density
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setBackgroundColor(android.graphics.Color.argb(248, 11, 13, 16))
+            setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
+        }
+        fun row(label: String, value: () -> String, change: () -> Unit) {
+            val line = android.widget.TextView(this).apply {
+                setTextColor(RailButton.WHITE)
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+                textSize = 15f
+                setPadding((8 * dp).toInt(), (9 * dp).toInt(), (8 * dp).toInt(), (9 * dp).toInt())
+                text = "$label  ${value()}   +"
+                setOnClickListener { change(); text = "$label  ${value()}   +" }
+            }
+            root.addView(line, android.widget.LinearLayout.LayoutParams(-1, -2))
+        }
+        row("FILE", { if (settings.armFile) "ON" else "OFF" }) {
+            settings.armFile = !settings.armFile; refreshKeys()
+        }
+        row("NDI", { if (!settings.armNdi) "OFF" else "ON ${if (settings.ndiKind == 2) "FULL" else "HX"}" }) {
+            settings.armNdi = true
+            settings.ndiKind = if (settings.ndiKind == 1) 2 else { settings.armNdi = false; 1 }
+            refreshKeys()
+        }
+        row("FPS", { "${settings.fps}" }) {
+            val choices = listOf(24, 25, 30, 50, 60)
+            settings.fps = choices[(choices.indexOf(settings.fps) + 1) % choices.size]
+            pipeline.stop(keepSource = true); ui.postDelayed({ if (preview.isAvailable) openCamera() }, 350)
+        }
+        row("RESOLUTION", { "${settings.captureWidth}px" }) {
+            val choices = listOf(1280, 1920, 3840)
+            settings.captureWidth = choices[(choices.indexOf(settings.captureWidth) + 1) % choices.size]
+            pipeline.stop(keepSource = true); ui.postDelayed({ if (preview.isAvailable) openCamera() }, 350)
+        }
+        row("STREAM BIT RATE", { "${settings.streamMbps} Mbit/s" }) {
+            val choices = listOf(8, 16, 25, 40)
+            settings.streamMbps = choices[(choices.indexOf(settings.streamMbps) + 1) % choices.size]
+            pipeline.stop(keepSource = true); ui.postDelayed({ if (preview.isAvailable) openCamera() }, 350)
+        }
+        android.widget.PopupWindow(root, (430 * dp).toInt(), -2, true).apply {
+            isOutsideTouchable = true
+            elevation = 12f
+            showAsDropDown(telemetry, 0, (4 * dp).toInt())
+        }
     }
 
     private fun focusLockText(): String? {

@@ -116,7 +116,7 @@
                 android:layout_gravity="top"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:background="#66000000">
+                android:background="#0B0D10">
 
                 <!-- v184 (Marko, 30.10.2026: "It needs to look exactly like output status, and be attached next to it ...
                      part of the same band: output and format of the camera. Everything in one line, left-aligned, and
@@ -126,12 +126,16 @@
                     android:id="@+id/telemetry"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:background="#88000000"
+                    android:background="#00000000"
                     android:paddingTop="2dp"
                     android:paddingBottom="2dp"
                     android:paddingStart="8dp"
                     android:paddingEnd="0dp"
                     android:maxLines="1"
+                    android:shadowColor="#000000"
+                    android:shadowDx="1"
+                    android:shadowDy="1"
+                    android:shadowRadius="0"
                     android:fontFamily="monospace"
                     android:textStyle="bold"
                     android:textSize="11sp"
@@ -143,35 +147,82 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="0"
                     android:gravity="start|center_vertical"
-                    android:background="#88000000"
+                    android:background="#00000000"
                     android:paddingTop="2dp"
                     android:paddingBottom="2dp"
                     android:paddingStart="7dp"
                     android:paddingEnd="8dp"
                     android:maxLines="1"
                     android:ellipsize="end"
+                    android:shadowColor="#000000"
+                    android:shadowDx="1"
+                    android:shadowDy="1"
+                    android:shadowRadius="0"
                     android:fontFamily="monospace"
                     android:textStyle="bold"
                     android:textSize="11sp"
                     android:textColor="#FFFFFF"
                     android:text="@string/starting" />
 
-                <View
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="2dp"
+                    android:fontFamily="monospace"
+                    android:textStyle="bold"
+                    android:textSize="11sp"
+                    android:text="|"
+                    android:textColor="#777D82" />
+
+                <TextView
+                    android:id="@+id/cameraParameters"
                     android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_weight="1" />
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:background="#00000000"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="2dp"
+                    android:paddingStart="5dp"
+                    android:paddingEnd="5dp"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:shadowColor="#000000"
+                    android:shadowDx="1"
+                    android:shadowDy="1"
+                    android:shadowRadius="0"
+                    android:fontFamily="monospace"
+                    android:textStyle="bold"
+                    android:textSize="9sp"
+                    android:textColor="#F0E4C9" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="2dp"
+                    android:fontFamily="monospace"
+                    android:textStyle="bold"
+                    android:textSize="11sp"
+                    android:text="|"
+                    android:textColor="#777D82" />
 
                 <!-- v199 (Marko, 14.11.2026): the battery, right-aligned on this same line, in the same face and size -->
                 <TextView
                     android:id="@+id/batteryText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:background="#88000000"
+                    android:background="#00000000"
                     android:paddingTop="2dp"
                     android:paddingBottom="2dp"
                     android:paddingStart="8dp"
                     android:paddingEnd="8dp"
                     android:maxLines="1"
+                    android:shadowColor="#000000"
+                    android:shadowDx="1"
+                    android:shadowDy="1"
+                    android:shadowRadius="0"
                     android:fontFamily="monospace"
                     android:textStyle="bold"
                     android:textSize="11sp"
