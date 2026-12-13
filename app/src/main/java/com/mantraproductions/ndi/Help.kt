@@ -8,8 +8,11 @@ object Help {
     fun forKey(name: String, power: PowerMonitor.Reading? = null): Pair<String, String> = when {
         name == "LIVE" -> "LIVE · GO LIVE" to "A tap starts every stream switched on under LIVE in Settings, OUTPUTS: NDI and the paired Santoshi band site. Hold LIVE two seconds and they all stop. REC never streams; LIVE never records. The top line says what is live: LIVE · NDI · SANTOSHI and how many watch."
         name == "TEST" -> "TEST · PATTERN" to "A moving test picture with a clock, for a phone with no working camera. The take, NDI and LIVE all work from it."
-        name == "L" -> "L · LENSES" to "Opens the drawer of this phone's lenses (wide, main, tele, selfie). A tap on one switches to it; the stream goes on. The lens is remembered."
+        name == "L" -> "L · LENSES" to "Opens the drawer of the lenses this phone really has, read from the camera itself: on a Pixel 7 0.7x ultra wide, 1x main, 2x crop (the centre of the main sensor, not a telephoto) and front. A tap on one switches to it; on the back camera the stream does not even blink. The lens is remembered."
         name.matches(Regex("L\\d.*")) -> "LENS ${name.drop(1).take(1)}" to "Switches to this lens. Its focal length is written under it."
+        name.matches(Regex("[0-9.]+x")) || name.startsWith("front") || name == "ext" -> "$name · LENS" to "Switches to this lens or zoom stop. Under it: what it really is (ultra wide, main, crop = the main sensor's centre, tele, front), its f-number and its megapixels. Green focuses, amber is fixed focus."
+        name == "A" || name == "M" -> "EXP · EXPOSURE" to "A: the camera sets ISO and shutter. M: they are yours, starting where the camera was; the ISO and SHTR faders move them. Focus has AF, white balance its own A."
+        name == "STAB" -> "STAB · STABILISATION" to "Video stabilisation (EIS) and, where the lens has it, optical stabilisation (OIS), on or off. Under it: what this lens has. Off for a tripod or a calibration, on in the hand. Remembered."
         name == "MARK0" -> "□ FOCUS SQUARE" to "Shows or hides the focus square. A tap on the picture focuses there; pinch the square from an eye to the whole frame; FOC shows the distance."
         name == "MARK1" -> "○ EXPOSURE CIRCLE" to "Shows or hides the exposure circle: the part of the picture the exposure is measured on. Its own circle key sets what it does (ISO, white balance)."
         name == "MARK2" -> "△ MARK" to "Shows or hides the third mark on the picture."

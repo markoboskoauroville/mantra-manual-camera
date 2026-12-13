@@ -319,6 +319,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var logKey: RailButton
     private lateinit var manualKey: RailButton
     private lateinit var ctrlKey: RailButton
+    private lateinit var stabKey: RailButton
     private lateinit var screenKey: RailButton
 
     private val ui = Handler(Looper.getMainLooper())
@@ -367,7 +368,7 @@ class MainActivity : AppCompatActivity() {
         manualQuarterTurns = settings.quarterTurns
         lenses = CameraCatalogue.lenses(this)
         // v148: the lens it was left on (it always opened on L1, the ultra wide with fixed focus; Marko: "lens two is the best")
-        activeLens = (settings.lens - 1).coerceIn(0, (lenses.size - 1).coerceAtLeast(0))
+        activeLens = savedStop()
         // v221: SKELETON mode from the launch (Skeleton (Mantra) on the Mac, over adb): its lens, never saved
         SkeletonMode.appVersion = BuildConfig.VERSION_CODE
         SkeletonMode.startServer(this)
@@ -697,8 +698,10 @@ class MainActivity : AppCompatActivity() {
             // v180 (Marko, 29.10.2026): three rows, larger: "L5", "24mm", then the lens's features
             // v183 (Marko, 29.10.2026: "two lines. The first is the f-stop and the second is the maximum resolution,
             // in megapixels only"): "L5", "24mm", "f/1.85", "12MP"
-            val key = newKey("L$i") { openDrawer(false); chooseLens(i - 1) }
-            key.sub = mm.trim().ifEmpty { " " }
+            // v223 (Marko, 13.12.2026): the stops the phone really has, in the words of Streamer Companion's keys:
+            // "0.7x" over "ultra wide", "1x" over "main", "2x" over "crop", "front"; then the f-number and megapixels
+            val key = newKey(lens.keyLabel.ifEmpty { "L$i" }) { openDrawer(false); chooseLens(i - 1) }
+            key.sub = lens.keySub.ifEmpty { mm.trim() }.ifEmpty { " " }
             key.third = lens.aperture.takeIf { it > 0f }
                 ?.let { "f/" + String.format(java.util.Locale.ROOT, "%.2f", it).trimEnd('0').trimEnd('.') } ?: "f/—"
             key.fourth = lens.megapixels.takeIf { it > 0 }?.let { "${it}MP" }
@@ -741,10 +744,14 @@ class MainActivity : AppCompatActivity() {
         rulerKey = newKey("") { settings.focusPuller = !settings.focusPuller; showMeter(); refreshKeys() }
             .also { it.glyph = RailButton.Glyph.RULER; railLeft.addView(it) }
         // v183 (Marko, 29.10.2026: "swap the places of control and info"): CTRL here, INFO where CTRL was
-        ctrlKey = newKey("CTRL") { toggleZones() }.also { railLeft.addView(it) }
-        focusKey = newKey("AF") { toggleAutoFocus() }.also { railLeft.addView(it) }
+        // v223 (Marko, 13.12.2026, as in Streamer Companion): AF on top, EXP (exposure A/M) right under it, CTRL;
+        // no focus LOCK key ("When I'm on MF, the focus is locked automatically ... You need to destroy"). M's
+        // AUTO/HM/FM cycle became EXP: ISO and shutter together, A or M; focus has AF, white balance its own A.
+        focusKey = newKey("AF") { toggleAutoFocus() }
+        manualKey = newKey("A") { toggleExposure() }.also { it.sub = "EXP" }
+        ctrlKey = newKey("CTRL") { toggleZones() }
+        listOf(focusKey, manualKey, ctrlKey).reversed().forEach { railLeft.addView(it, 0) }
         logKey = newKey("LOG") { nextCurve() }.also { railLeft.addView(it) }
-        manualKey = newKey("M") { nextCameraMode() }.also { railLeft.addView(it) }
         infoKey = newKey("INFO") { settings.showStatus = !settings.showStatus; placeStatus(); refreshKeys() }
             .also { railLeft.addView(it) }
         // The clean feed, for a phone that is being broadcast by its screen.
@@ -803,6 +810,8 @@ class MainActivity : AppCompatActivity() {
         // v173: LENS above REC and DISPLAY ASSIST under it; each opens as a drawer that takes the whole rail, its keys
         // larger and spread over it, and gives the other keys back when it closes (Marko, 29.10.2026)
         railRight.addView(lensChooser)
+        // v223, STAB (as in Streamer Companion): video stabilisation and the lens's OIS, on or off, remembered
+        stabKey = newKey("STAB") { toggleStabilisation() }.also { railRight.addView(it) }
         railRight.addView(sonyKey)      // v201: the first lens, before L1
         lensKeys.forEach { railRight.addView(it) }
         railRight.addView(testKey)
@@ -1084,6 +1093,8 @@ class MainActivity : AppCompatActivity() {
         focus.speedMmS = settings.focusSpeedMmS
         focus.trackSpeedMmS = settings.trackSpeedMmS
         pipeline.streamBitRate = ndiVideoBps()
+        pipeline.engine.zoomRatio = lens.zoom          // v223: the stop
+        pipeline.engine.stabilise = settings.stabilise // v223: STAB
         // v221: SKELETON mode decides the size, the rate, the stream's bit rate; GPU stage and 8-bit SDR (Vision on the Mac)
         val skel = SkeletonMode.active
         if (skel) {
@@ -1240,7 +1251,7 @@ class MainActivity : AppCompatActivity() {
     /** v221, SKELETON mode off: his own lens and settings again, the screen as it was. */
     private fun leaveSkeleton() {
         stopSkeletonOrientation()
-        activeLens = (settings.lens - 1).coerceIn(0, (lenses.size - 1).coerceAtLeast(0))
+        activeLens = savedStop()
         skeletonBrightness?.let { b -> window.attributes = window.attributes.also { it.screenBrightness = b } }
         skeletonBrightness = null
         say("SKELETON off: the camera's own settings again")
@@ -1897,12 +1908,30 @@ class MainActivity : AppCompatActivity() {
     private fun chooseLens(index: Int) {
         if (index >= lenses.size) return
         if (index == activeLens && pipeline.isRunning && !sonyActive) return
+        // v223: a stop on the camera already open (0.7x, 1x, 2x on the Pixel's back camera) is its zoom ratio, no new
+        // session: the take, NDI and LIVE run on through it
+        val now = lenses.getOrNull(activeLens)
+        val next = lenses[index]
+        if (!sonyActive && testSource == null && pipeline.isRunning && !pipeline.isUsb && now != null &&
+            now.id == next.id && now.physicalId == next.physicalId && pipeline.engine.cameraId == next.id
+        ) {
+            activeLens = index
+            settings.lens = index + 1
+            settings.lensStop = next.label
+            pipeline.engine.setZoomRatio(next.zoom)
+            Trace.control("lens", next.label, "zoom ratio ${next.zoom}")
+            say(next.label)
+            refreshZones()
+            refreshKeys()
+            return
+        }
         val fromSony = sonyActive
         sonyActive = false
         testSource = null      // v197
         if (fromSony) ui.post { meterFollowsLens() }   // v193: the phone's own sound back
         activeLens = index
         settings.lens = index + 1           // v148: the camera opens on it next time
+        settings.lensStop = lenses[index].label   // v223: by its name, the list being the phone's real stops
         restoreMode = pipeline.mode
         Trace.control("lens", index + 1, lenses[index].label + ", keeping " + restoreMode)
         pipeline.stop(keepSource = restoreMode != CameraPipeline.Mode.OFF)
@@ -2206,6 +2235,37 @@ class MainActivity : AppCompatActivity() {
         say("Mode " + Mechanism.cameraMode(switches()))
         refreshZones()
         refreshKeys()
+    }
+
+    /** v223, EXP: ISO and shutter to the camera (A) or to him (M) together, starting where the camera is. */
+    private fun toggleExposure() {
+        if (can()?.manualExposure == false) { notSupported("manual exposure (ISO and shutter by hand)"); return }
+        val manual = !isoAuto || !shutterAuto
+        setParamAuto(0, manual, quiet = true)
+        setParamAuto(1, manual, quiet = true)
+        say(if (manual) "Exposure automatic" else "Exposure manual")
+        refreshZones()
+        refreshKeys()
+    }
+
+    /** v223, STAB: on or off, remembered, into the running camera at once. */
+    private fun toggleStabilisation() {
+        settings.stabilise = !settings.stabilise
+        if (pipeline.isRunning && !pipeline.isUsb) {
+            pipeline.engine.setStabilisation(settings.stabilise)
+            val kinds = pipeline.engine.stabilisationKinds()
+            say(if (kinds.isEmpty()) "${PhoneSupport.SENTENCE}: stabilisation on this lens" else "Stabilisation " + (if (settings.stabilise) "on ($kinds)" else "off"))
+        } else pipeline.engine.stabilise = settings.stabilise
+        refreshKeys()
+    }
+
+    /** v223: the stop it was left on, by name; the 1x main when there is none (or the phone changed). */
+    private fun savedStop(): Int {
+        if (lenses.isEmpty()) return 0
+        val byName = lenses.indexOfFirst { it.label == settings.lensStop }
+        if (byName >= 0) return byName
+        val main = lenses.indexOfFirst { it.facing == "Back" && kotlin.math.abs(it.zoom - 1f) < 0.01f }
+        return if (main >= 0) main else 0
     }
 
     /** The A / M switch at the head of a fader. */
@@ -4446,7 +4506,7 @@ class MainActivity : AppCompatActivity() {
         // v193: the Sony sets its own exposure, colour and focus; none of the phone's lens keys reach it
         sonyActive -> PhoneSupport.Lens(false, false, false, false, false, false, false)
         lenses.isEmpty() -> null
-        else -> PhoneSupport.lens(this, lensKey())
+        else -> PhoneSupport.lens(this, lenses.getOrNull(activeLens)?.sensorId?.let { "x:$it" } ?: lensKey())
     }
 
     /** v177: the one sentence for a feature this phone or lens does not have, on the screen and in the trace. */
@@ -4762,7 +4822,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshKeys() {
         if (sonyActive) lensChooser.sub = if (testSource != null) "TEST" else sonyKey.label
-        else lenses.getOrNull(activeLens)?.equivalentMm?.takeIf { it > 0 }?.let { lensChooser.sub = "${it}mm" }
+        else lenses.getOrNull(activeLens)?.let { l -> lensChooser.sub = l.keyLabel.ifEmpty { l.equivalentMm.takeIf { it > 0 }?.let { "${it}mm" } ?: "" } }
         lensChooser.state = if (lensesOpen) RailButton.State.ARMED else RailButton.State.ON
         // v130/v173: an open drawer is the whole right rail; every other key steps aside and comes back when it closes
         val assists = listOf<View>(peakKey, falseKey, zebraKey)
@@ -4830,9 +4890,13 @@ class MainActivity : AppCompatActivity() {
             if (LogCurves.Curve.entries[curveIndex] == LogCurves.Curve.REC709)
                 RailButton.State.OFF
             else RailButton.State.ON
-        val mode = Mechanism.cameraMode(switches())
-        manualKey.state = if (mode == "AUTO") RailButton.State.OFF else RailButton.State.ON
-        manualKey.sub = mode
+        // v223: EXP, as in Streamer Companion: A (green) while the camera sets ISO and shutter, M (amber) while he does
+        val exposureManual = !isoAuto || !shutterAuto
+        manualKey.label = if (exposureManual) "M" else "A"
+        manualKey.sub = "EXP"
+        manualKey.state = if (exposureManual) RailButton.State.ARMED else RailButton.State.ON
+        stabKey.state = if (settings.stabilise) RailButton.State.ON else RailButton.State.OFF
+        stabKey.sub = if (settings.stabilise) (if (pipeline.isRunning && !pipeline.isUsb) pipeline.engine.stabilisationKinds().ifEmpty { "NONE" } else "ON") else "OFF"
         ctrlKey.state = if (zonesOn) RailButton.State.ON else RailButton.State.OFF
         screenKey.state = if (fullScreen || LinkServer.clean) RailButton.State.ON else RailButton.State.OFF
 

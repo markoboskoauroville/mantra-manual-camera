@@ -419,6 +419,16 @@ class Settings(context: Context) {
         get() = prefs.getInt("lens", 1)
         set(value) = prefs.edit().putInt("lens", value.coerceIn(1, 16)).apply()
 
+    /** v223: the stop it was left on, by its name ("1x main"); empty = the 1x main. The old index is not used. */
+    var lensStop: String
+        get() = prefs.getString("lensStop", "") ?: ""
+        set(value) = prefs.edit().putString("lensStop", value).apply()
+
+    /** v223, STAB: video stabilisation and OIS, on unless he switched it off. */
+    var stabilise: Boolean
+        get() = prefs.getBoolean("stabilise", true)
+        set(value) = prefs.edit().putBoolean("stabilise", value).apply()
+
     /**
      * v147: the lens's speed, millimetres of distance in front of the camera per second (Marko, 26.10.2026: "a speed of
      * tracking and a speed of focusing ... let's put millimeters per second"). 0 is CAMERA: the camera's own glide.

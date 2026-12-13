@@ -92,6 +92,11 @@ class CaptureEngine(private val context: Context) {
      */
     var physicalId: String? = null
         private set
+
+    /** v223: the zoom ratio of the stop in use (CONTROL_ZOOM_RATIO, Android 11+); written into every new request. */
+    @Volatile var zoomRatio: Float = 1f
+    /** v223, STAB: video stabilisation and the lens's OIS on (true) or off; written into every new request. */
+    @Volatile var stabilise: Boolean = true
     private var targetFps: Int = 30
     private var activeCurve: LogCurves.Curve = LogCurves.Curve.REC709
     private var tenBitActive = false
@@ -464,6 +469,8 @@ class CaptureEngine(private val context: Context) {
                 CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
             )
             applyDistortionCorrection(request)
+            applyZoom(request)
+            applyStabilisation(request)
             if (SkeletonMode.active) applySkeleton(request)
 
             builder = request
@@ -473,6 +480,53 @@ class CaptureEngine(private val context: Context) {
         } catch (e: Exception) {
             listener?.onError("Could not start the preview: ${e.message}")
         }
+    }
+
+    /** v223: the stop's zoom ratio, clamped to what the camera publishes; nothing on a camera without the key. */
+    private fun applyZoom(request: CaptureRequest.Builder) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val range = characteristics?.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE) ?: return
+        request.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoomRatio.coerceIn(range.lower, range.upper))
+    }
+
+    /** v223: the zoom ratio of a stop on the same camera, without a new session (0.7x, 1x, 2x on a Pixel). */
+    fun setZoomRatio(ratio: Float): Boolean {
+        zoomRatio = ratio
+        val request = builder ?: return false
+        applyZoom(request)
+        val ok = apply()
+        Trace.control("zoom", ratio, if (ok) "ratio" else "refused")
+        return ok
+    }
+
+    /** v223, STAB: video stabilisation (EIS) and, where the lens has it, optical (OIS), both on or both off. */
+    private fun applyStabilisation(request: CaptureRequest.Builder) {
+        val c = characteristics ?: return
+        val eis = c.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES) ?: IntArray(0)
+        val wantEis = if (stabilise) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF
+        if (wantEis in eis) request.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, wantEis)
+        val ois = (lensCharacteristics ?: c).get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION) ?: IntArray(0)
+        val wantOis = if (stabilise) CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON else CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_OFF
+        if (wantOis in ois) request.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, wantOis)
+    }
+
+    /** v223: what STAB can reach on this camera: "EIS+OIS", "EIS", "OIS" or "" (nothing). */
+    fun stabilisationKinds(): String {
+        val c = characteristics ?: return ""
+        val eis = (c.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES) ?: IntArray(0))
+            .contains(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON)
+        val ois = ((lensCharacteristics ?: c).get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION) ?: IntArray(0))
+            .contains(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON)
+        return listOfNotNull("EIS".takeIf { eis }, "OIS".takeIf { ois }).joinToString("+")
+    }
+
+    fun setStabilisation(on: Boolean): Boolean {
+        stabilise = on
+        val request = builder ?: return false
+        applyStabilisation(request)
+        val ok = apply()
+        Trace.control("stabilisation", if (on) "on" else "off", stabilisationKinds().ifEmpty { "none on this camera" } + if (ok) "" else ", refused")
+        return ok
     }
 
     /**
