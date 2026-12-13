@@ -1,3 +1,23 @@
+**13.12.2026, 12:57 — v223 released (Latest), tested on the emulator; NOT installed on the Pixel (Streamer Companion was live).**
+Marko, about Streamer Companion's camera side: "you can also update my camera app to also have something like this because
+there I think I have more than three lenses." The lens drawer now holds only the stops the phone really has, read from Camera2
+(CameraCatalogue.plan: logical cameras, CONTROL_ZOOM_RATIO_RANGE, each physical camera's focal length over the main's, sensor
+width; a physical camera with the main's own focal length on a smaller sensor is a CROP, not a tele). Pixel 7, from its own
+`dumpsys media.camera` (13.12.2026): logical 0 = physical 2 (main 6.81 mm on 9.79 mm, 25 mm eq.), 3 (ultra wide 2.35 mm,
+16.8 mm eq., fixed focus), 4 (6.81 mm on 4.90 mm = the main sensor's 2x centre crop); zoom 0.670-8; front logical 1 = 5 and 6,
+one sensor. Keys: **0.7x ultra wide · 1x main · 2x crop · front** (before: five, with a "Tele 50mm" that was the crop and two
+selfies). A back stop is CONTROL_ZOOM_RATIO on the open camera: no new session, the take/NDI/LIVE run on. The stop is remembered
+by name (settings lensStop), the 1x main by default. Left rail: **AF, EXP (A/M: ISO and shutter together; M's AUTO/HM/FM cycle
+is gone), CTRL** on top; no focus LOCK key (Marko: "When I'm on MF, the focus is locked automatically ... You need to destroy").
+The LOCK in Help ("lock") is the v190 SCREEN lock for tripod takes, kept. **STAB** on the right rail under L: EIS + OIS on/off,
+remembered (default on), its sub says what the lens has (EIS+OIS / EIS / NONE / OFF). SKELETON mode still forces both off.
+Build (green): https://github.com/markoboskoauroville/mantra-manual-camera/actions/runs/49105444558. Unit test LensStopsTest
+(the Pixel 7's numbers make exactly those four keys). Emulator (one camera): drawer "SONY USB" + "1x main f/2.8 3MP", EXP A→M,
+STAB EIS→OFF, screenshots field-tests/2026-12-13-v223/. Also in v223: the unreleased 7.12.2026 work in progress (camera
+parameters in the status line, tap = a quick control; SHTR before ISO). **Next:** install on the Pixel when the Companion is not
+streaming and look at 0.7x/2x for real; the Sony α7 V icons (SonyIcons.kt from Streamer Companion, copied unchanged) once that
+file is committed there.
+
 **16.11.2026, 09:45 — v222 installed on the Pixel and the Nothing (Latest), v221 before it: SKELETON mode for Skeleton (Mantra).**
 Marko: "if I connect via USB my Pixel phone, this app needs to understand how to adjust the phone and the camera to get the best
 possible picture ... start the camera itself". `am start -n com.mantraproductions.manualcamera/com.mantraproductions.ndi.MainActivity

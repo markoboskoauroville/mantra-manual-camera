@@ -3,6 +3,18 @@
 Newest first. Each lesson is one fault that shipped or nearly did, what it looked like from outside,
 and the rule that prevents it.
 
+
+## 13.12.2026: a "lens" in Camera2 is not a lens (v223)
+
+The Pixel 7 lists two cameras and hides five behind them. CameraCatalogue v130 opened every physical camera as a lens and named
+it by its 35 mm equivalent, so the main sensor's centre crop (physical 4: the same 6.81 mm glass on half the sensor width) came
+out as "Back Tele 50mm", and the front's two crops of one sensor as two selfie lenses: five keys on a phone with three lenses.
+Rule: a physical camera with the main's own focal length is a crop of the main and is called "crop"; a front camera is one key;
+on Android 11+ the back stops are zoom ratios of the logical camera (the HAL picks the sensor, and the ultra wide's ratio is
+exactly CONTROL_ZOOM_RATIO_RANGE's lower end, 0.670). Read the real phone with `adb shell dumpsys media.camera` (it does not
+open the camera, so it is safe while another app streams). Also: Skeleton's intrinsics at 0.7x/2x are still the logical
+camera's (the HAL switches sensors underneath); for calibration use 1x.
+
 ## 15.11.2026 (v200–v205, GO LIVE, overnight cloud session)
 
 - **Two sessions on main in one night take the same number.** The cloud pushed v197 while the Mac had released v197 to
