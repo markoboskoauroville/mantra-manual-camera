@@ -1719,3 +1719,11 @@ stream and the soak wait for a network where the Mac receives the phone's pictur
 "For some reason I am upside down in manual camera nothing over USB. So you need to detect upside down picture and simply rotate them."
 
 **Plan:** in SKELETON mode the stream follows the phone's physical orientation (accelerometer), not the display's rotation (often locked on a tripod); `--es orient 0|90|180|270` forces it; Skeleton adds a per-camera rotation and an automatic 180° at the start when the body is seen upside down. Status: v222.
+
+## 13.12.2026, the lenses the phone really has, the left rail as in Streamer Companion (Marko, word for word)
+
+About the camera side of Streamer Companion (it took Manual Camera's RailButton, ControlZones and Padlock): "I like it very much, so you can also update my camera app to also have something like this because there I think I have more than three lenses. You now really detect that I actually have only three lenses."
+
+Then, the same day: "Lock focus is not necessary ... When I'm on MF, the focus is locked automatically. I don't understand this lock. You need to destroy."
+
+**Plan (v223):** lens keys only for the lenses and zoom stops the phone really has, read from Camera2 (logical multi-camera, CONTROL_ZOOM_RATIO_RANGE, the physical cameras and their focal lengths and sensor sizes), each named honestly ("0.7x ultra wide", "1x main", "2x crop", "front"); the Pixel 7's 50 mm "tele" is the main sensor's crop and is called that. Left rail: AF/MF on top, EXP (exposure A/M) under it, CTRL; no focus LOCK key. STAB key (video stabilisation and OIS). Then the Sony α7 V icons (SonyIcons.kt from Streamer Companion, unchanged). Status: in work.
