@@ -313,7 +313,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rulerPlay: RailButton
     private lateinit var infoKey: RailButton
     private lateinit var statusRow: View
-    private lateinit var cameraParameters: TextView
+    private lateinit var cameraParameters: SonyParamsView
     private lateinit var peakKey: RailButton
     private lateinit var snapKey: RailButton
     private lateinit var logKey: RailButton
@@ -348,6 +348,7 @@ class MainActivity : AppCompatActivity() {
         timecode = findViewById(R.id.timecode)
         statusRow = findViewById(R.id.statusRow)
         cameraParameters = findViewById(R.id.cameraParameters)
+        cameraParameters.onTap = { control -> if (control == 4) toggleStabilisation() else openTopControl(control) }
         batteryText = findViewById(R.id.batteryText)
         batteryText.setOnClickListener { showPower() }
         telemetry.setOnClickListener { openTopControl("OUTPUTS") }
@@ -3076,7 +3077,12 @@ class MainActivity : AppCompatActivity() {
         return m.entries.joinToString("\n") { "${it.key}=${it.value ?: "-"}" }
     }
 
-    private fun keyName(k: RailButton): String = if (::rulerPlay.isInitialized && k === rulerPlay) "NEXTKEY" else when (k.glyph) {
+    private fun keyName(k: RailButton): String = if (::rulerPlay.isInitialized && k === rulerPlay) "NEXTKEY"
+        // v224: the keys whose words follow the α7 V keep their names for help, mcam and the monitor
+        else if (::focusKey.isInitialized && k === focusKey) "AF"
+        else if (::manualKey.isInitialized && k === manualKey) "EXP"
+        else if (::stabKey.isInitialized && k === stabKey) "STAB"
+        else when (k.glyph) {
         RailButton.Glyph.SQUARE -> "MARK0"
         RailButton.Glyph.CIRCLE -> "MARK1"
         RailButton.Glyph.TRIANGLE -> "MARK2"
@@ -4315,7 +4321,7 @@ class MainActivity : AppCompatActivity() {
             // No focus motor on this lens. An ultra wide on most phones, and
             // the selfie lens on this one.
             !canFocus -> "FIXED"
-            autoFocus -> "AUTO"
+            autoFocus -> "AF-C"      // v224: the α7 V's word
             reached != null && reached > 0.01f -> String.format("%.2fm", 1f / reached)
             else -> "∞"
         }
@@ -4366,7 +4372,8 @@ class MainActivity : AppCompatActivity() {
                 suggested = shutterSuggested
             ),
             ControlZones.Zone(
-                "ISO", (if (isoAuto) liveIso else iso).toString(), true, isoPositionShown, isoAuto,
+                "ISO", if (isoAuto) "AUTO $liveIso" else iso.toString(), true,   // v224: ISO AUTO, as the α7 V
+                isoPositionShown, isoAuto,
                 presets = isoPresetList.map { (name, value) -> "$name $value" },
                 presetLit = if (isoAuto) -1
                     else Mechanism.presetLit(iso.toDouble(), isoPresetList.map { it.second.toDouble() }),
@@ -4377,7 +4384,7 @@ class MainActivity : AppCompatActivity() {
             // it off auto; two taps hand it back.
             ControlZones.Zone(
                 "WB",
-                if (wbAuto) "MEASURING" else WhiteBalance.format(wbKelvin),
+                if (wbAuto) "AWB" else WhiteBalance.format(wbKelvin),   // v224: AWB, as the α7 V
                 running,
                 WhiteBalance.travel(wbKelvin),
                 wbAuto,
@@ -4874,11 +4881,13 @@ class MainActivity : AppCompatActivity() {
         testKey.marked = testSource != null && pipeline.isRunning
         refreshLive()
 
+        // v224: the α7 V's focus mode words (AF-C / MF), TRK kept for the tracker
         focusKey.label = when {
             tracking -> "TRK"
-            focus.mode == FocusDirector.Mode.AUTO -> "AF"
+            focus.mode == FocusDirector.Mode.AUTO -> "AF-C"
             else -> "MF"
         }
+        focusKey.sub = "FOCUS MODE"
         focusKey.state =
             if (focus.mode == FocusDirector.Mode.AUTO) RailButton.State.ON
             else RailButton.State.OFF
@@ -4892,11 +4901,13 @@ class MainActivity : AppCompatActivity() {
             else RailButton.State.ON
         // v223: EXP, as in Streamer Companion: A (green) while the camera sets ISO and shutter, M (amber) while he does
         val exposureManual = !isoAuto || !shutterAuto
-        manualKey.label = if (exposureManual) "M" else "A"
-        manualKey.sub = "EXP"
+        manualKey.label = if (exposureManual) "M" else "P"   // v224: the α7 V's exposure mode letters (P = Program Auto)
+        manualKey.sub = "EXPOSURE"
         manualKey.state = if (exposureManual) RailButton.State.ARMED else RailButton.State.ON
         stabKey.state = if (settings.stabilise) RailButton.State.ON else RailButton.State.OFF
-        stabKey.sub = if (settings.stabilise) (if (pipeline.isRunning && !pipeline.isUsb) pipeline.engine.stabilisationKinds().ifEmpty { "NONE" } else "ON") else "OFF"
+        // v224: Sony's name, SteadyShot, under ON / OFF (what the lens has is said when it is pressed)
+        stabKey.label = if (settings.stabilise) "ON" else "OFF"
+        stabKey.sub = "SteadyShot"
         ctrlKey.state = if (zonesOn) RailButton.State.ON else RailButton.State.OFF
         screenKey.state = if (fullScreen || LinkServer.clean) RailButton.State.ON else RailButton.State.OFF
 
@@ -5086,44 +5097,35 @@ class MainActivity : AppCompatActivity() {
         return "FOC: " + (e.lastFocusDistance?.let { Mechanism.formatFocusDistance(it) } ?: "--")
     }
 
-    /** Compact live camera values in the empty centre of the top status row. */
+    /**
+     * The live camera values in the centre of the top status row, in the α7 V's notation (v224, SonyParamsView):
+     * AF-C / M F, [1/50  F1.9] [±0.0] [ISO AUTO 100], AWB or the Kelvin, SteadyShot, the lens. A tap opens its control.
+     */
     private fun refreshCameraParameters() {
         if (!::cameraParameters.isInitialized) return
         val running = ::pipeline.isInitialized && pipeline.isRunning
         val engine = if (running) pipeline.engine else null
-        val liveIso = engine?.lastIso ?: iso
-        val liveShutter = engine?.lastExposureNs ?: shutterNs
-        val isoText = "ISO $liveIso" + if (isoAuto) " A" else ""
-        val shutterText = Mechanism.formatShutter(liveShutter) + if (shutterAuto) " A" else ""
-        val focusText = when {
-            !running -> "FOC --"
-            pipeline.isUsb -> "FOC USB"
-            else -> focusLabel() ?: "FOC --"
+        val v = cameraParameters
+        v.focusMode = when {
+            !running || pipeline.isUsb -> "M F"
+            tracking -> "AF-C"
+            focus.mode == FocusDirector.Mode.AUTO -> "AF-C"
+            else -> "MF"
         }
-        val measuredWb = engine?.measuredKelvin()
-        val kelvin = if (wbAuto) measuredWb ?: wbKelvin else wbKelvin
-        val readouts = listOf(
-            1 to shutterText,
-            0 to "$isoText",
-            2 to focusText,
-            3 to "WB $kelvin K" + if (wbAuto) " A" else ""
-        )
-        val spannable = android.text.SpannableStringBuilder()
-        readouts.forEachIndexed { index, (control, word) ->
-            if (index > 0) spannable.append("  ·  ")
-            val start = spannable.length
-            spannable.append(word)
-            val end = spannable.length
-            spannable.setSpan(object : android.text.style.ClickableSpan() {
-                override fun onClick(widget: View) { openTopControl(control) }
-                override fun updateDrawState(ds: android.text.TextPaint) {
-                    ds.color = cameraParameters.currentTextColor
-                    ds.isUnderlineText = false
-                }
-            }, start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        cameraParameters.text = spannable
-        cameraParameters.movementMethod = android.text.method.LinkMovementMethod.getInstance()
+        v.focusDist = engine?.lastFocusDistance?.let { f -> if (f <= 0.01f) "∞" else String.format(java.util.Locale.ROOT, "%.2fm", 1f / f) } ?: ""
+        v.shutter = Mechanism.formatShutter(if (shutterAuto) engine?.lastExposureNs ?: shutterNs else shutterNs)
+        v.fNumber = engine?.apertures()?.minOrNull()
+        val step = engine?.aeCompensationStep() ?: 0.0
+        v.evShown = step > 0.0
+        v.ev = ((engine?.aeCompensation ?: 0) * step).toFloat()
+        v.isoAuto = isoAuto
+        v.iso = if (isoAuto) engine?.lastIso else iso
+        v.wbAuto = wbAuto
+        v.kelvin = if (wbAuto) engine?.measuredKelvin() ?: wbKelvin else wbKelvin
+        v.steadyShown = running && !pipeline.isUsb
+        v.steady = settings.stabilise
+        v.zoom = if (sonyActive) "" else lenses.getOrNull(activeLens)?.keyLabel ?: ""
+        v.invalidate()
     }
 
     /** One large, one-task control immediately below the top readout. */

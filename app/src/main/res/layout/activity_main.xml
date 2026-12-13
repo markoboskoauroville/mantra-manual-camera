@@ -175,27 +175,12 @@
                     android:text="|"
                     android:textColor="#777D82" />
 
-                <TextView
+                <!-- v224: the α7 V notation (SonyParamsView, SonyIcons from Streamer Companion) -->
+                <com.mantraproductions.ndi.SonyParamsView
                     android:id="@+id/cameraParameters"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:background="#00000000"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
-                    android:paddingStart="5dp"
-                    android:paddingEnd="5dp"
-                    android:maxLines="1"
-                    android:ellipsize="end"
-                    android:shadowColor="#000000"
-                    android:shadowDx="1"
-                    android:shadowDy="1"
-                    android:shadowRadius="0"
-                    android:fontFamily="monospace"
-                    android:textStyle="bold"
-                    android:textSize="9sp"
-                    android:textColor="#F0E4C9" />
+                    android:layout_height="20dp"
+                    android:layout_weight="1" />
 
                 <TextView
                     android:layout_width="wrap_content"
