@@ -1,3 +1,20 @@
+**13.12.2026, 13:25 — v225 installed on the Pixel 7 (Latest), v224 before it: the Sony α7 V notation; 0.7x is the real ultra wide.**
+v224: SonyIcons.kt copied UNCHANGED from Streamer Companion (f1f4c43; only the package line differs; mapping in that repo's
+docs/SONY_ICONS.md). The centre of the status band is SonyParamsView: the focus badge AF-C / MF and the distance,
+[1/50  F1.9] [±0.0] [ISO AUTO 744], AWB or the K box and Kelvin, SteadyShot ON/OFF, the lens (magnifier and 0.7x/1x/2x); a tap
+on a value opens its quick control, on SteadyShot it switches it; the line shrinks (to 62 %) rather than being cut. Keys: AF-C/TRK/MF
+over FOCUS MODE, P/M over EXPOSURE, ON/OFF over SteadyShot (their names for help, mcam and the monitor stay AF, EXP, STAB).
+Faders: ISO "AUTO n", WB "AWB", focus "AF-C". The battery and the outputs stay as they were.
+v225: on the Pixel, CONTROL_ZOOM_RATIO 0.67 on the logical camera was accepted and nothing got wider (HAL log: Cam:RearNormal,
+"remove follower for power saving"); the ultra wide is now opened as its own physical camera "3" (a new session, a short freeze),
+1x and 2x stay zoom ratios of camera 0 (2x is the crop, no new session). Fixed-focus lenses show the MF badge.
+Builds (green): https://github.com/markoboskoauroville/mantra-manual-camera/actions/runs/49107577875 (v224),
+https://github.com/markoboskoauroville/mantra-manual-camera/actions/runs/49108407427 (v225). Seen on the Pixel (screenshots
+field-tests/2026-12-13-v224-pixel/): the drawer 0.7x ultra wide f/2.2 12MP · 1x main f/1.85 · 2x crop f/1.85 · front 24mm f/2.2;
+0.7x wider (F2.2, MF ∞), 2x tighter, SteadyShot OFF/ON, front; left on 1x main, Manual Camera closed afterwards (camera free for
+the Companion). Open: the left AF key still says AF-C on a fixed-focus lens; the lens word at the end of the Sony line is
+clipped on the Pixel at 3840x2160 when the outputs text is long.
+
 **13.12.2026, 12:57 — v223 released (Latest), tested on the emulator; NOT installed on the Pixel (Streamer Companion was live).**
 Marko, about Streamer Companion's camera side: "you can also update my camera app to also have something like this because
 there I think I have more than three lenses." The lens drawer now holds only the stops the phone really has, read from Camera2

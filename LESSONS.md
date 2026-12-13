@@ -12,7 +12,10 @@ out as "Back Tele 50mm", and the front's two crops of one sensor as two selfie l
 Rule: a physical camera with the main's own focal length is a crop of the main and is called "crop"; a front camera is one key;
 on Android 11+ the back stops are zoom ratios of the logical camera (the HAL picks the sensor, and the ultra wide's ratio is
 exactly CONTROL_ZOOM_RATIO_RANGE's lower end, 0.670). Read the real phone with `adb shell dumpsys media.camera` (it does not
-open the camera, so it is safe while another app streams). Also: Skeleton's intrinsics at 0.7x/2x are still the logical
+open the camera, so it is safe while another app streams). v225 correction, measured on the Pixel: a zoom ratio under 1 on the
+logical camera is accepted and silently stays on the main sensor in this app's session (4K, HLG asked, the GPU stage's surfaces),
+so a lens with its own glass is opened as its physical camera; only a crop of the main is a zoom ratio. A screenshot of the
+framing is the proof, never the trace's "applied". Also: Skeleton's intrinsics at 0.7x/2x are still the logical
 camera's (the HAL switches sensors underneath); for calibration use 1x.
 
 ## 15.11.2026 (v200–v205, GO LIVE, overnight cloud session)
