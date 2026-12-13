@@ -269,7 +269,11 @@ object CameraCatalogue {
                             else -> continue    // the main itself
                         }
                         val word = when { ratio < 0.95f -> "ultra wide"; sameGlass -> "crop"; else -> "tele" }
-                        stops += stop(stopAt, word, p)
+                        // v224: a lens with its own glass is opened as that physical camera. Measured on the Pixel 7
+                        // (13.12.2026): CONTROL_ZOOM_RATIO 0.67 on the logical camera was accepted and the HAL stayed
+                        // on the main sensor (4K, HLG asked, the GPU stage's surfaces): no wider picture. A crop of the
+                        // main sensor stays a zoom ratio (2x crops for real, with no new session).
+                        stops += if (sameGlass) stop(stopAt, word, p) else stop(stopAt, word, p).copy(physicalId = p.id)
                     }
                     if (c.zoomMin < 0.95f && stops.none { it.zoom < 0.95f }) stops += stop(c.zoomMin, "ultra wide", null).copy(canFocus = false)
                     out += stops.sortedBy { it.zoom }.fold(mutableListOf<Lens>()) { acc, l ->

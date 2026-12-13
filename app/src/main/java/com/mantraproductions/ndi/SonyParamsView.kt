@@ -33,12 +33,21 @@ class SonyParamsView @JvmOverloads constructor(c: Context, a: AttributeSet? = nu
 
     override fun onDraw(cv: Canvas) {
         spans.clear()
-        val h = height * 0.40f
+        h = height * 0.40f
+        pass(cv, false).let { total -> if (total > width) h *= (width / total).coerceAtLeast(0.62f) }   // the whole line, smaller, never cut
+        val total = pass(cv, false)
+        start = ((width - total) / 2f).coerceAtLeast(2f * d)
+        cv.save(); cv.clipRect(0f, 0f, width.toFloat(), height.toFloat())
+        pass(cv, true)
+        cv.restore()
+    }
+    private var h = 0f
+
+    private fun pass(cv: Canvas, draw: Boolean): Float {
         val y = height / 2f
-        val gap = 7f * d
+        val gap = 5f * d
         val W = Color.WHITE
-        // what fits is drawn into a measuring pass first, so the line stays centred in its room
-        fun pass(draw: Boolean): Float {
+        run {
             val c = if (draw) cv else scratch
             var x = if (draw) start else 0f
             fun span(control: Int, w: Float) { if (draw) spans += Triple(x, x + w, control); x += w + gap }
@@ -75,11 +84,6 @@ class SonyParamsView @JvmOverloads constructor(c: Context, a: AttributeSet? = nu
             }
             return x - gap - (if (draw) start else 0f)
         }
-        val total = pass(false)
-        start = ((width - total) / 2f).coerceAtLeast(2f * d)
-        cv.save(); cv.clipRect(0f, 0f, width.toFloat(), height.toFloat())
-        pass(true)
-        cv.restore()
     }
     private var start = 0f
     private val scratch = Canvas(android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888))

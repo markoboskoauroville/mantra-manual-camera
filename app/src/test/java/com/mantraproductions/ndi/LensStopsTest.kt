@@ -23,6 +23,7 @@ class LensStopsTest {
         assertEquals(0.6704f, stops[0].zoom, 0.001f)
         assertEquals(2f, stops[2].zoom, 0.001f)
         assertEquals(listOf("0", "0", "0", "1"), stops.map { it.id })
+        assertEquals(listOf("3", null, null, null), stops.map { it.physicalId })   // v224: the ultra wide through its own camera
     }
 
     @Test fun physicalMembersListedAsCamerasAreNotOfferedTwice() {

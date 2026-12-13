@@ -1094,7 +1094,7 @@ class MainActivity : AppCompatActivity() {
         focus.speedMmS = settings.focusSpeedMmS
         focus.trackSpeedMmS = settings.trackSpeedMmS
         pipeline.streamBitRate = ndiVideoBps()
-        pipeline.engine.zoomRatio = lens.zoom          // v223: the stop
+        pipeline.engine.zoomRatio = if (lens.physicalId != null) 1f else lens.zoom   // v223: the stop; v224: a physical lens is opened as itself
         pipeline.engine.stabilise = settings.stabilise // v223: STAB
         // v221: SKELETON mode decides the size, the rate, the stream's bit rate; GPU stage and 8-bit SDR (Vision on the Mac)
         val skel = SkeletonMode.active
@@ -5107,7 +5107,8 @@ class MainActivity : AppCompatActivity() {
         val engine = if (running) pipeline.engine else null
         val v = cameraParameters
         v.focusMode = when {
-            !running || pipeline.isUsb -> "M F"
+            !running || pipeline.isUsb -> "MF"
+            can()?.focusTravel == false -> "MF"      // a fixed-focus lens (ultra wide, front)
             tracking -> "AF-C"
             focus.mode == FocusDirector.Mode.AUTO -> "AF-C"
             else -> "MF"
