@@ -47,18 +47,19 @@ object SonyIcons {
         return w
     }
 
-    /** SteadyShot: the open hand between shake marks, with ON / OFF small at its lower right (p.52 item 4). */
+    /** SteadyShot: the open hand between shake marks. State by colour only: green #33D17A when on, [color] when off (p.52 item 4). */
     fun steadyShot(c: Canvas, on: Boolean, x: Float, y: Float, h: Float, color: Int = Color.WHITE): Float {
         val s = h / 10f
         val cx = x + 7f * s
+        val ink = if (on) Color.rgb(0x33, 0xD1, 0x7A) else color
         // the shake marks: two short arcs either side
-        stroke(color, 0.9f * s)
+        stroke(ink, 0.9f * s)
         c.drawArc(RectF(cx - 7f * s, y - 3.5f * s, cx - 3.5f * s, y + 3.5f * s), 120f, 120f, false, p)
         c.drawArc(RectF(cx - 9f * s, y - 4.5f * s, cx - 5f * s, y + 4.5f * s), 120f, 120f, false, p)
         c.drawArc(RectF(cx + 3.5f * s, y - 3.5f * s, cx + 7f * s, y + 3.5f * s), -60f, 120f, false, p)
         c.drawArc(RectF(cx + 5f * s, y - 4.5f * s, cx + 9f * s, y + 4.5f * s), -60f, 120f, false, p)
         // the hand: palm and four fingers, thumb out to the left
-        fill(color)
+        fill(ink)
         c.drawRoundRect(RectF(cx - 2.6f * s, y - 0.5f * s, cx + 2.6f * s, y + 4.6f * s), 1.6f * s, 1.6f * s, p)
         for (k in 0 until 4) {
             val fx = cx - 2.4f * s + k * 1.4f * s
@@ -66,8 +67,8 @@ object SonyIcons {
         }
         val thumb = Path().apply { moveTo(cx - 2.6f * s, y + 1.8f * s); lineTo(cx - 4.4f * s, y - 0.6f * s); lineTo(cx - 3.6f * s, y - 1.2f * s); lineTo(cx - 2.2f * s, y + 0.2f * s); close() }
         c.drawPath(thumb, p)
-        val w = text(c, if (on) "ON" else "OFF", cx + 8.6f * s, y + 3.4f * s, h * 0.42f, color)
-        return 8.6f * s + 7f * s + w
+        // width from x to the right-hand shake mark (no text any more)
+        return 16f * s
     }
 
     /** Exposure compensation: the square split by its diagonal, + in the upper left, − in the lower right; then the value. */

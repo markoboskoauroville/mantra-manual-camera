@@ -820,7 +820,7 @@ class MainActivity : AppCompatActivity() {
         // v197: LIVE under REC: a tap goes live on the paired band site, held two seconds it stops
         liveKey = RailButton(this).also { k ->
             k.label = "LIVE"
-            k.sub = "OFF"
+            k.sub = ""
             k.onGreen = false      // v220: LIVE wears red while it streams, amber while it connects, grey when off
             k.setOnClickListener { liveTap() }
             withHelp(k, hold = ::liveHold) { "LIVE" }
@@ -4843,7 +4843,7 @@ class MainActivity : AppCompatActivity() {
         }
         for (k in listOf(peakKey, falseKey, zebraKey)) k.scale = if (assistOpen) 1.35f else 1f
         val on = listOfNotNull("PEA".takeIf { peaking }, "FC".takeIf { falseColour }, "ZEB".takeIf { zebra })
-        assistKey.sub = if (on.isEmpty()) "OFF" else on.joinToString(" ")
+        assistKey.sub = if (on.isEmpty()) "" else on.joinToString(" ")
         assistKey.state = when { assistOpen -> RailButton.State.ARMED; on.isNotEmpty() -> RailButton.State.ON; else -> RailButton.State.OFF }
         // v169: the ruler's ▶ only while the ruler is up; green with key points to go to, dark without
         rulerPlay.visibility = if (!lensesOpen && focusMeter.visibility == View.VISIBLE) View.VISIBLE else View.GONE
@@ -4905,8 +4905,8 @@ class MainActivity : AppCompatActivity() {
         manualKey.sub = "EXPOSURE"
         manualKey.state = if (exposureManual) RailButton.State.ARMED else RailButton.State.ON
         stabKey.state = if (settings.stabilise) RailButton.State.ON else RailButton.State.OFF
-        // v224: Sony's name, SteadyShot, under ON / OFF (what the lens has is said when it is pressed)
-        stabKey.label = if (settings.stabilise) "ON" else "OFF"
+        // v224: Sony's name, SteadyShot, under STAB; the state is the colour only (green when on, white when off)
+        stabKey.label = "STAB"
         stabKey.sub = "SteadyShot"
         ctrlKey.state = if (zonesOn) RailButton.State.ON else RailButton.State.OFF
         screenKey.state = if (fullScreen || LinkServer.clean) RailButton.State.ON else RailButton.State.OFF
@@ -6043,7 +6043,7 @@ class MainActivity : AppCompatActivity() {
         val ndiOut = ::pipeline.isInitialized && pipeline.mode != CameraPipeline.Mode.OFF
         val on = (liveSession || ph != com.mantraproductions.ndi.live.VdoPublisher.Phase.OFF) && (ndiOut || ph == com.mantraproductions.ndi.live.VdoPublisher.Phase.LIVE)
         liveKey.sub = when {
-            !liveSession && ph == com.mantraproductions.ndi.live.VdoPublisher.Phase.OFF -> "OFF"
+            !liveSession && ph == com.mantraproductions.ndi.live.VdoPublisher.Phase.OFF -> ""
             ph == com.mantraproductions.ndi.live.VdoPublisher.Phase.LIVE -> "${liveState.viewers}"
             ndiOut -> "NDI"
             else -> "…"

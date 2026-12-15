@@ -1,3 +1,5 @@
+**15.12.2026 — v226: state by colour only. SteadyShot (SonyIcons.kt steadyShot) drops its small ON / OFF text: the hand and its shake marks are green #33D17A when on, white when off; STAB's label is always "STAB" (sub SteadyShot); LIVE and ASSIST show no "OFF" when off. Asked by Marko on 15.12.2026. SonyIcons.kt now differs from the copy in Streamer Companion (the ON / OFF text and the colour rule are removed here).**
+
 **13.12.2026, 13:25 — v225 installed on the Pixel 7 (Latest), v224 before it: the Sony α7 V notation; 0.7x is the real ultra wide.**
 v224: SonyIcons.kt copied UNCHANGED from Streamer Companion (f1f4c43; only the package line differs; mapping in that repo's
 docs/SONY_ICONS.md). The centre of the status band is SonyParamsView: the focus badge AF-C / MF and the distance,
